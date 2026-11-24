@@ -55,6 +55,7 @@ from marimo._runtime.commands import (
     ModelUpdateMessage,
     SetBreakpointsCommand,
     SyncGraphCommand,
+    UpdateAgentAttachmentsCommand,
     UpdateUIElementCommand,
 )
 from marimo._runtime.layout.layout import LayoutConfig
@@ -298,6 +299,8 @@ class SessionView:
         self.add_notification(deserialize_kernel_message(raw_notification))  # type: ignore[arg-type]
 
     def add_control_request(self, request: CommandMessage) -> None:
+        if isinstance(request, UpdateAgentAttachmentsCommand):
+            return
         self._touch()
 
         if isinstance(request, UpdateUIElementCommand):
