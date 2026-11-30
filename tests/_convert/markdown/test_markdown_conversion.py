@@ -785,30 +785,59 @@ PROSE_AND_PYTHON_MD = dedent(
 )
 
 
-def test_md_to_py_imports_marimo_for_markdown_cells(tmp_path: Path) -> None:
-    python = md_to_py(PROSE_AND_PYTHON_MD)
-    assert python.count("import marimo as mo") == 1
-
+def run_python(python: str, tmp_path: Path) -> str:
     path = tmp_path / "notebook.py"
     path.write_text(python, encoding="utf-8")
     result = subprocess.run(
         [sys.executable, str(path)], capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout == "1\n"
+    return result.stdout
 
 
-def test_md_to_py_keeps_authored_marimo_import() -> None:
+def test_md_to_py_imports_marimo_for_markdown_cells(tmp_path: Path) -> None:
+    python = md_to_py(PROSE_AND_PYTHON_MD)
+    assert python.count("import marimo as mo") == 1
+    assert run_python(python, tmp_path) == "1\n"
+
+
+def test_md_to_py_imports_marimo_despite_prose_example(
+    tmp_path: Path,
+) -> None:
     md = dedent(
         """
-        # Hello
+        Start a notebook with
+
+        ```python
+        import marimo as mo
+        ```
 
         ```python {.marimo}
-        import marimo as mo
+        print(mo.__name__)
         ```
         """
     )
-    assert md_to_py(md).count("import marimo as mo") == 1
+    assert run_python(md_to_py(md), tmp_path) == "marimo\n"
+
+
+@pytest.mark.parametrize(
+    "import_line", ["import marimo as mo", "import math, marimo as mo"]
+)
+def test_md_to_py_keeps_authored_marimo_import(
+    import_line: str, tmp_path: Path
+) -> None:
+    md = dedent(
+        f"""
+        # Hello
+
+        ```python {{.marimo}}
+        {import_line}
+        ```
+        """
+    )
+    python = md_to_py(md)
+    assert python.count("marimo as mo") == 1
+    run_python(python, tmp_path)
 
 
 def test_md_to_py_skips_marimo_import_for_python_cells() -> None:

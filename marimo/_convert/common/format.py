@@ -1,11 +1,13 @@
 # Copyright 2026 Marimo. All rights reserved.
 from __future__ import annotations
 
+import ast
 import re
 from typing import TYPE_CHECKING
 
 from marimo._ast import codegen
 from marimo._ast.compiler import extract_markdown
+from marimo._ast.visitor import ScopedVisitor
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -92,25 +94,29 @@ def sql_to_marimo(
 
 def needs_marimo_import(sources: Sequence[str]) -> bool:
     """Whether `mo.md` or `mo.sql` cells, as written by `markdown_to_marimo`
-    and `sql_to_marimo`, lack a cell that imports `marimo as mo`."""
+    and `sql_to_marimo`, lack a cell that defines `mo`."""
 
     def uses_mo(source: str) -> bool:
         return source.startswith("mo.md(") or "mo.sql(" in source
 
-    def imports_mo(source: str) -> bool:
-        if "import marimo as mo" not in source:
+    def defines_mo(source: str) -> bool:
+        if "mo" not in source:
             return False
-        return any(
-            line.startswith("import marimo as mo")
-            or (
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            # Cells with IPython magics don't parse.
+            return any(
                 line.startswith(("import ", "from "))
-                and "import marimo as mo" in line
+                and "marimo as mo" in line
+                for line in source.split("\n")
             )
-            for line in source.strip().split("\n")
-        )
+        visitor = ScopedVisitor()
+        visitor.visit(tree)
+        return "mo" in visitor.defs
 
-    return not any(imports_mo(source) for source in sources) and any(
-        uses_mo(source) for source in sources
+    return any(uses_mo(source) for source in sources) and not any(
+        defines_mo(source) for source in sources
     )
 
 
