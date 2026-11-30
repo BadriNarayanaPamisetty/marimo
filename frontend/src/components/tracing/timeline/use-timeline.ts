@@ -26,7 +26,8 @@ export function useTimeline(input: TimelineInput) {
   });
 
   useLayoutEffect(() => {
-    let cancel: (() => void) | undefined;
+    let frameId: number | undefined;
+    let timerId: number | undefined;
     function tick() {
       const next = advanceTimeline(previous.current, input, Date.now(), {
         maxTicks,
@@ -38,15 +39,20 @@ export function useTimeline(input: TimelineInput) {
         return;
       }
       if (reduced) {
-        const timer = window.setTimeout(tick, 250);
-        cancel = () => window.clearTimeout(timer);
+        timerId = window.setTimeout(tick, 250);
       } else {
-        const id = requestAnimationFrame(tick);
-        cancel = () => cancelAnimationFrame(id);
+        frameId = requestAnimationFrame(tick);
       }
     }
     tick();
-    return () => cancel?.();
+    return () => {
+      if (frameId !== undefined) {
+        cancelAnimationFrame(frameId);
+      }
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+    };
   }, [input, maxTicks, reduced]);
 
   return { frame, axisRef };

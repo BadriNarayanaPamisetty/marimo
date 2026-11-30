@@ -8,7 +8,7 @@ import { MarimoErrorOutput } from "../MarimoErrorOutput";
 it.each(["", ": "])(
   "separates the upstream cell link from the formatted stop reason (suffix %j)",
   (suffix) => {
-    const reason = "An upstream cell called `mo.stop`";
+    const reason = "Call `mo.stop`, then check `mo.stop` again.";
     render(
       <MarimoErrorOutput
         cellId={undefined}
@@ -21,9 +21,10 @@ it.each(["", ": "])(
         ]}
       />,
     );
-    const code = screen.getByText("mo.stop", { selector: "code" });
-    expect(code.closest("p")?.textContent).toBe(
-      "An upstream cell called mo.stop",
+    const spans = screen.getAllByText("mo.stop", { selector: "code" });
+    expect(spans).toHaveLength(2);
+    expect(spans[0].closest("p")?.textContent).toBe(
+      "Call mo.stop, then check mo.stop again.",
     );
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "#cell-source");

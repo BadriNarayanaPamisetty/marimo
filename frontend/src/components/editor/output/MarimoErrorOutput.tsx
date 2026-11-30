@@ -40,6 +40,23 @@ import { SendErrorReportButton } from "../errors/send-error-report-button";
 import { CellLinkError } from "../links/cell-link";
 import { processTextForUrls } from "./console/text-rendering";
 
+function formatStopReason(message: string) {
+  const text = message.replace(/:\s*$/u, "");
+  const parts: (string | JSX.Element)[] = [];
+  let end = 0;
+  for (const match of text.matchAll(/`([^`\n]+)`/gu)) {
+    parts.push(
+      text.slice(end, match.index),
+      <InlineCode key={match.index} className="py-0 font-normal">
+        {match[1]}
+      </InlineCode>,
+    );
+    end = match.index + match[0].length;
+  }
+  parts.push(text.slice(end));
+  return parts;
+}
+
 const CollapsibleTraceback = ({
   traceback,
 }: {
@@ -705,22 +722,12 @@ export const MarimoErrorOutput = ({
     if (ancestorStoppedErrors.length > 0) {
       messages.push(
         <div key="ancestor-stopped">
-          {ancestorStoppedErrors.map((error, idx) => (
-            <div key={`ancestor-stopped-${idx}`} className="space-y-1">
-              <p>
-                {error.msg
-                  .replace(/:\s*$/u, "")
-                  .split(/`([^`\n]+)`/u)
-                  .map((part, i) =>
-                    i % 2 === 0 ? (
-                      part
-                    ) : (
-                      <InlineCode key={i} className="py-0 font-normal">
-                        {part}
-                      </InlineCode>
-                    ),
-                  )}
-              </p>
+          {ancestorStoppedErrors.map((error) => (
+            <div
+              key={`${error.raising_cell}:${error.msg}`}
+              className="space-y-1"
+            >
+              <p>{formatStopReason(error.msg)}</p>
               {error.raising_cell !== cellId && (
                 <p>
                   Upstream cell <CellLinkError cellId={error.raising_cell} />

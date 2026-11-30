@@ -245,28 +245,38 @@ it("grows the duration of a live execution, then fixes it to the host timestamps
   ).toHaveAttribute("href", "#cell-health_check");
 });
 
-it("stops the reduced-motion timer on collapse and resumes at the current elapsed time", () => {
-  vi.useFakeTimers();
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-  mockReducedMotion(true);
-  vi.setSystemTime(Date.parse(MockExecutions.T0));
-  const running = MockExecutions.running("cell");
-  renderTracing([withExecutions([running])], [running]);
-  const header = screen.getByRole("button", { name: /^Run 1\b/ });
-  const row = () => screen.getByTitle(`Execution ${running.id}`);
-  act(() => vi.advanceTimersByTime(249));
-  expect(row()).toHaveTextContent("0ms");
-  act(() => vi.advanceTimersByTime(1));
-  expect(row()).toHaveTextContent("250ms");
-  fireEvent.click(header);
-  expect(vi.getTimerCount()).toBe(0);
-  act(() => vi.advanceTimersByTime(1000));
-  fireEvent.click(header);
-  expect(row()).toHaveTextContent("1.25s");
-  expect(vi.getTimerCount()).toBe(1);
-});
+it.each([false, true])(
+  "stops scheduling on collapse and resumes at the current elapsed time (reduced motion: %s)",
+  (reduced) => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mockReducedMotion(reduced);
+    const start = Date.parse(MockExecutions.T0);
+    vi.setSystemTime(start);
+    const running = MockExecutions.running("cell");
+    renderTracing([withExecutions([running])], [running]);
+    const header = screen.getByRole("button", { name: /^Run 1\b/ });
+    const row = () => screen.getByTitle(`Execution ${running.id}`);
+    act(() => vi.advanceTimersByTime(reduced ? 249 : 0));
+    expect(row()).toHaveTextContent("0ms");
+    act(() => {
+      if (reduced) {
+        vi.advanceTimersByTime(1);
+      } else {
+        vi.advanceTimersToNextFrame();
+      }
+    });
+    expect(row()).toHaveTextContent(`${Date.now() - start}ms`);
+    fireEvent.click(header);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.setSystemTime(start + 1250);
+    fireEvent.click(header);
+    expect(row()).toHaveTextContent("1.25s");
+    expect(vi.getTimerCount()).toBe(1);
+  },
+);
 
 it("keeps the run clock moving between executions and stops when the host completes the run", () => {
   vi.useFakeTimers();

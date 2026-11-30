@@ -43,34 +43,34 @@ export function useRunState(run: RetainedRun) {
 
 type LiveStatus = "running" | "waiting";
 
-const useLiveExecutions = createKeyedAtomHook(
-  (members: RetainedRun["executions"]) => {
-    const running = [...members.values()].filter(
-      ({ record }) =>
-        record.cell_id !== null && record.state.status === "running",
-    );
-    if (running.length === 0) {
-      return atom(new Map<ExecutionId, LiveStatus>());
-    }
-    return selectAtom(
-      hostExecutionsAtom,
-      (host) => {
-        const statuses = new Map<ExecutionId, LiveStatus>();
-        for (const { record } of running) {
-          const execution = host?.executions.get(record.id);
-          if (execution?.record.state.status === "running") {
-            statuses.set(
-              record.id,
-              isWaitingForInput(execution) ? "waiting" : "running",
-            );
-          }
+function liveExecutionsAtom(members: RetainedRun["executions"]) {
+  const running = [...members.values()].filter(
+    ({ record }) =>
+      record.cell_id !== null && record.state.status === "running",
+  );
+  if (running.length === 0) {
+    return atom(new Map<ExecutionId, LiveStatus>());
+  }
+  return selectAtom(
+    hostExecutionsAtom,
+    (host) => {
+      const statuses = new Map<ExecutionId, LiveStatus>();
+      for (const { record } of running) {
+        const execution = host?.executions.get(record.id);
+        if (execution?.record.state.status === "running") {
+          statuses.set(
+            record.id,
+            isWaitingForInput(execution) ? "waiting" : "running",
+          );
         }
-        return statuses;
-      },
-      dequal,
-    );
-  },
-);
+      }
+      return statuses;
+    },
+    dequal,
+  );
+}
+
+const useLiveExecutions = createKeyedAtomHook(liveExecutionsAtom);
 
 export interface TraceRow {
   id: ExecutionId;
