@@ -10,12 +10,13 @@ import { CellLink, CellLinkTraceback } from "../cell-link";
 
 const showCellIfHidden = vi.hoisted(() => vi.fn());
 const targetId = cellId("target");
+const unnamedId = cellId("unnamed");
 
 vi.mock("@/core/cells/actions", () => ({
   useCellActions: () => ({ showCellIfHidden }),
 }));
 vi.mock("@/core/cells/cells", () => ({
-  useCellIds: () => [targetId],
+  useCellIds: () => [targetId, unnamedId],
   useCellNames: () => ({ [targetId]: "Target" }),
 }));
 vi.mock("@/core/saving/filename", () => ({ useFilename: () => "notebook.py" }));
@@ -34,6 +35,23 @@ describe("CellLink navigation", () => {
     showCellIfHidden.mockReset();
   });
   afterEach(() => vi.useRealTimers());
+
+  it("pairs a notebook cell number with its optional name", () => {
+    render(
+      <>
+        <CellLink cellId={targetId} showCellNumber={true} />
+        <CellLink cellId={unnamedId} showCellNumber={true} />
+        <CellLink cellId={cellId("gone")} showCellNumber={true} />
+      </>,
+    );
+    expect(
+      screen.getByRole("link", { name: "cell-0 Target" }),
+    ).toHaveTextContent("cell-0 Target");
+    expect(screen.getByRole("link", { name: "cell-1" })).toHaveTextContent(
+      "cell-1",
+    );
+    expect(screen.getByRole("link", { name: "Cell gone" })).toBeVisible();
+  });
 
   it("focuses, scrolls, and highlights the target on keyboard activation", () => {
     render(

@@ -4,7 +4,7 @@ import type { JSX } from "react"; /* Copyright 2026 Marimo. All rights reserved.
 import { useCellIds, useCellNames } from "@/core/cells/cells";
 import { useCellActions } from "@/core/cells/actions";
 import { type CellId, HTMLCellId, SCRATCH_CELL_ID } from "@/core/cells/ids";
-import { displayCellName } from "@/core/cells/names";
+import { displayCellName, isInternalCellName } from "@/core/cells/names";
 import { scrollToCell } from "@/core/cells/scrollCellIntoView";
 import { goToCellLine } from "@/core/codemirror/go-to-definition/utils";
 import { useFilename } from "@/core/saving/filename";
@@ -20,22 +20,35 @@ interface Props {
   skipScroll?: boolean;
   onClick?: () => void;
   formatCellName?: (name: string) => string;
+  showCellNumber?: boolean;
   variant?: "destructive" | "focus";
 }
 
 /* Component that adds a link to a cell, with styling. */
 export const CellLink = (props: Props): JSX.Element => {
-  const { className, cellId, variant, onClick, formatCellName, skipScroll } =
-    props;
+  const {
+    className,
+    cellId,
+    variant,
+    onClick,
+    formatCellName,
+    skipScroll,
+    showCellNumber,
+  } = props;
   const cellName = useCellNames()[cellId] ?? "";
   const cellIndex = useCellIds().indexOf(cellId);
   const { showCellIfHidden } = useCellActions();
-  const formatName = formatCellName ?? ((name: string) => name);
+  const label = displayCellName(cellName, cellIndex);
+  const number = cellIndex < 0 ? `Cell ${cellId}` : `cell-${cellIndex}`;
+  const hasName = !isInternalCellName(cellName);
+  const fullLabel = hasName ? `${number} ${cellName}` : number;
 
   return (
     // Reveal hidden cells before scrolling and focusing the destination.
     // react-doctor-disable-next-line react-doctor/no-prevent-default
     <a
+      aria-label={showCellNumber ? fullLabel : undefined}
+      title={showCellNumber ? fullLabel : undefined}
       href={
         cellId === SCRATCH_CELL_ID ? undefined : `#${HTMLCellId.create(cellId)}`
       }
@@ -64,7 +77,21 @@ export const CellLink = (props: Props): JSX.Element => {
         });
       }}
     >
-      {formatName(displayCellName(cellName, cellIndex))}
+      {showCellNumber ? (
+        <>
+          <span className="cell-link-number">{number}</span>
+          {hasName && (
+            <>
+              {" "}
+              <span className="cell-link-name">{cellName}</span>
+            </>
+          )}
+        </>
+      ) : formatCellName ? (
+        formatCellName(label)
+      ) : (
+        label
+      )}
     </a>
   );
 };
