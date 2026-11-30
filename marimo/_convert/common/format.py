@@ -8,6 +8,8 @@ from marimo._ast import codegen
 from marimo._ast.compiler import extract_markdown
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from marimo._ast.cell import Cell, CellImpl
 
 DEFAULT_MARKDOWN_PREFIX = "r"
@@ -85,6 +87,30 @@ def sql_to_marimo(
             ",\n".join(terminal_options),
             ")",
         ]
+    )
+
+
+def needs_marimo_import(sources: Sequence[str]) -> bool:
+    """Whether `mo.md` or `mo.sql` cells, as written by `markdown_to_marimo`
+    and `sql_to_marimo`, lack a cell that imports `marimo as mo`."""
+
+    def uses_mo(source: str) -> bool:
+        return source.startswith("mo.md(") or "mo.sql(" in source
+
+    def imports_mo(source: str) -> bool:
+        if "import marimo as mo" not in source:
+            return False
+        return any(
+            line.startswith("import marimo as mo")
+            or (
+                line.startswith(("import ", "from "))
+                and "import marimo as mo" in line
+            )
+            for line in source.strip().split("\n")
+        )
+
+    return not any(imports_mo(source) for source in sources) and any(
+        uses_mo(source) for source in sources
     )
 
 

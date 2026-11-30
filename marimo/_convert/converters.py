@@ -131,7 +131,9 @@ class MarimoConvert:
             convert_from_md_to_marimo_ir,
         )
 
-        return MarimoConvert.from_ir(convert_from_md_to_marimo_ir(source))
+        return MarimoConvert.from_ir(
+            convert_from_md_to_marimo_ir(source, add_marimo_import=True)
+        )
 
     @staticmethod
     def from_ipynb(source: str) -> MarimoConverterIntermediate:

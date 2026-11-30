@@ -33,7 +33,11 @@ from pymdownx.superfences import (  # type: ignore
 from marimo import _loggers
 from marimo._ast.cell import CellConfig, CellConfigBooleanKeys
 from marimo._ast.names import DEFAULT_CELL_NAME
-from marimo._convert.common.format import markdown_to_marimo, sql_to_marimo
+from marimo._convert.common.format import (
+    markdown_to_marimo,
+    needs_marimo_import,
+    sql_to_marimo,
+)
 from marimo._convert.markdown.flavor import (
     _markdown_import_dialects,
     default_markdown_flavor,
@@ -552,8 +556,18 @@ class ExpandAndClassifyProcessor(BlockProcessor):
 
 
 def convert_from_md_to_marimo_ir(
-    text: str, filepath: str | None = None
+    text: str,
+    filepath: str | None = None,
+    *,
+    add_marimo_import: bool = False,
 ) -> NotebookSerializationV1:
+    """Parse markdown into notebook IR.
+
+    Prose becomes `mo.md` cells and `sql` fences become `mo.sql` cells.
+    With `add_marimo_import`, a hidden `import marimo as mo` cell is
+    prepended when those cells need `mo` and no cell imports it. Leave it
+    off when the IR is written back to the same markdown file.
+    """
     if not text.strip():
         return NotebookSerializationV1(
             app=AppInstantiation(options={}), filename=filepath
@@ -563,10 +577,17 @@ def convert_from_md_to_marimo_ir(
         import_dialects=_markdown_import_dialects(text, filepath),
     ).convert(text)
     assert isinstance(notebook, NotebookSerializationV1)
+    cells = notebook.cells
+    if add_marimo_import and needs_marimo_import([c.code for c in cells]):
+        import_cell = CellDef(
+            code="import marimo as mo",
+            options=CellConfig(hide_code=True).asdict(),
+        )
+        cells = [import_cell, *cells]
     return NotebookSerializationV1(
         app=notebook.app,
         filename=filepath,
-        cells=notebook.cells,
+        cells=cells,
         violations=notebook.violations,
         valid=notebook.valid,
         header=notebook.header,

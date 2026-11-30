@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 from textwrap import dedent
@@ -770,6 +771,64 @@ def test_markdown_empty() -> None:
     ids = list(app.cell_manager.cell_ids())
     assert len(ids) == 1
     assert app.cell_manager.cell_data_at(ids[0]).code == ""
+
+
+PROSE_AND_PYTHON_MD = dedent(
+    """
+    # Hello
+
+    ```python {.marimo}
+    x = 1
+    print(x)
+    ```
+    """
+)
+
+
+def test_md_to_py_imports_marimo_for_markdown_cells(tmp_path: Path) -> None:
+    python = md_to_py(PROSE_AND_PYTHON_MD)
+    assert python.count("import marimo as mo") == 1
+
+    path = tmp_path / "notebook.py"
+    path.write_text(python, encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(path)], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "1\n"
+
+
+def test_md_to_py_keeps_authored_marimo_import() -> None:
+    md = dedent(
+        """
+        # Hello
+
+        ```python {.marimo}
+        import marimo as mo
+        ```
+        """
+    )
+    assert md_to_py(md).count("import marimo as mo") == 1
+
+
+def test_md_to_py_skips_marimo_import_for_python_cells() -> None:
+    md = dedent(
+        """
+        ```python {.marimo}
+        x = 1
+        ```
+        """
+    )
+    assert "import marimo as mo" not in md_to_py(md)
+
+
+def test_md_notebook_ir_keeps_authored_cells() -> None:
+    # The editor saves this IR back to the .md file.
+    notebook_ir = convert_from_md_to_marimo_ir(PROSE_AND_PYTHON_MD)
+    assert [cell.code for cell in notebook_ir.cells] == [
+        'mo.md(r"""\n# Hello\n""")',
+        "x = 1\nprint(x)",
+    ]
 
 
 def test_python_to_md_header() -> None:
