@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { ExternalLink } from "@/components/ui/links";
 import { Tooltip } from "@/components/ui/tooltip";
+import { InlineCode } from "@/components/ui/typography";
 import { buildErrorReport } from "@/core/cells/error-report";
 import type { CellId } from "@/core/cells/ids";
 import { resolvedMarimoConfigAtom } from "@/core/config/config";
@@ -141,7 +142,7 @@ export const MarimoErrorOutput = ({
     alertVariant = "default";
     titleColor = "text-secondary-foreground";
   } else if (errors.some((e) => e.type === "ancestor-stopped")) {
-    titleContents = "Ancestor stopped";
+    titleContents = "Cell skipped";
     alertVariant = "default";
     titleColor = "text-secondary-foreground";
   } else if (errors.some((e) => e.type === "sql-error")) {
@@ -705,9 +706,26 @@ export const MarimoErrorOutput = ({
       messages.push(
         <div key="ancestor-stopped">
           {ancestorStoppedErrors.map((error, idx) => (
-            <div key={`ancestor-stopped-${idx}`}>
-              {error.msg}
-              <CellLinkError cellId={error.raising_cell} />
+            <div key={`ancestor-stopped-${idx}`} className="space-y-1">
+              <p>
+                {error.msg
+                  .replace(/:\s*$/u, "")
+                  .split(/`([^`\n]+)`/u)
+                  .map((part, i) =>
+                    i % 2 === 0 ? (
+                      part
+                    ) : (
+                      <InlineCode key={i} className="py-0 font-normal">
+                        {part}
+                      </InlineCode>
+                    ),
+                  )}
+              </p>
+              {error.raising_cell !== cellId && (
+                <p>
+                  Upstream cell <CellLinkError cellId={error.raising_cell} />
+                </p>
+              )}
             </div>
           ))}
           {cellId && (
