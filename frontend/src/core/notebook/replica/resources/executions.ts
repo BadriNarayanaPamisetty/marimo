@@ -93,6 +93,17 @@ export function itemsInOrder(execution: Pick<Execution, "items">): Item[] {
   return [...execution.items.values()].toSorted((a, b) => a.seq - b.seq);
 }
 
+export function isWaitingForInput(execution: Execution): boolean {
+  if (execution.record.state.status === "running") {
+    for (const item of execution.items.values()) {
+      if (item.kind === "input" && item.status === "pending") {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
   if (!map.has(key)) {
     return map;
